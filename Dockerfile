@@ -2,7 +2,7 @@
 FROM rustlang/rust:nightly-slim AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates pkg-config libssl-dev \
+    git ca-certificates build-essential pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 RUN REPO="https://""github"".com/MercuryWorkshop/epoxy-tls.git" \
