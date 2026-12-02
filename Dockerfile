@@ -25,28 +25,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /src/target/release/epoxy-server /usr/local/bin/epoxy-server
 COPY --from=builder /src/server/ /opt/epoxy-server-src/
 
-# Generate default config and cleanly replace multi-line bind array with 0.0.0.0:10000
+# Generate the default config and bind the server to Render's interface.
+# Security defaults: deny loopback, multicast, and all non-global destinations.
 RUN mkdir -p /etc/epoxy \
     && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /opt/epoxy-server-src/*.toml /etc/epoxy/config.toml) \
     && perl -0777 -i -pe 's/bind\s*=\s*\[[^\]]*\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
-    # Block loopback, multicast, and all non-globally-routable destinations. \
-    && perl -i -pe 's/^(\s*allow_loopback\s*=\s*)true\s*$/$1false/; s/^(\s*allow_multicast\s*=\s*)true\s*$/$1false/; s/^(\s*allow_non_global\s*=\s*)true\s*$/$1false/' /etc/epoxy/config.toml \
-    # Fail the image build if the generated config did not contain the expected protections. \
-    && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false
-
-EXPOSE 10000
-CMD ["epoxy-server", "/etc/epoxy/config.toml"]
- /etc/epoxy/config.toml \
-    && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false
-
-EXPOSE 10000
-CMD ["epoxy-server", "/etc/epoxy/config.toml"]
- /etc/epoxy/config.toml \
-    && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false
-
-EXPOSE 10000
-CMD ["epoxy-server", "/etc/epoxy/config.toml"]
- /etc/epoxy/config.toml \
+    && perl -i -pe 's/^(\s*allow_loopback\s*=\s*)true\s*$/${1}false/; s/^(\s*allow_multicast\s*=\s*)true\s*$/${1}false/; s/^(\s*allow_non_global\s*=\s*)true\s*$/${1}false/' /etc/epoxy/config.toml \
+    && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
+    && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
+    && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && rm -rf /opt/epoxy-server-src
 
 EXPOSE 10000
