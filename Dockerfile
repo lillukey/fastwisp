@@ -9,6 +9,11 @@ RUN REPO="https://""github"".com/MercuryWorkshop/epoxy-tls.git" \
     && git clone --depth 1 "$REPO" /src
 WORKDIR /src
 
+# Epoxy's IPv6 global-address check currently leaves link-local detection commented out.
+# Enable it so direct IPv6 URLs cannot target fe80::/10 destinations.
+RUN sed -i 's@// || addr.is_unicast_link_local()@|| addr.is_unicast_link_local()@' /src/server/src/stream.rs \
+    && grep -Fq '|| addr.is_unicast_link_local()' /src/server/src/stream.rs
+
 ENV CARGO_PROFILE_RELEASE_LTO=thin
 ENV CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 
