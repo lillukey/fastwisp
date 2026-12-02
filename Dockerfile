@@ -35,7 +35,7 @@ COPY --from=builder /src/server/ /opt/epoxy-server-src/
 RUN mkdir -p /etc/epoxy \
     && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /opt/epoxy-server-src/*.toml /etc/epoxy/config.toml) \
     && perl -0777 -i -pe 's/bind\s*=\s*\[[^\]]*\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
-    && perl -i -pe 's/^(\s*allow_loopback\s*=\s*)true\s*$/${1}false/; s/^(\s*allow_multicast\s*=\s*)true\s*$/${1}false/; s/^(\s*allow_non_global\s*=\s*)true\s*$/${1}false/' /etc/epoxy/config.toml \
+    && perl -i -pe 's/^([ \\t]*allow_loopback[ \\t]*=[ \\t]*)true[ \\t]*$/${1}false/; s/^([ \\t]*allow_multicast[ \\t]*=[ \\t]*)true[ \\t]*$/${1}false/; s/^([ \\t]*allow_non_global[ \\t]*=[ \\t]*)true[ \\t]*$/${1}false/' /etc/epoxy/config.toml \\
     && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
