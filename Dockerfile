@@ -9,12 +9,14 @@ RUN REPO="https://""github"".com/MercuryWorkshop/epoxy-tls.git" \
     && git clone --depth 1 "$REPO" /src
 WORKDIR /src
 
-# Build with single codegen unit & LTO for maximum throughput and minimal binary size
-RUN RUSTFLAGS="-C lto=fat -C codegen-units=1" \
-    cargo build --release --bin epoxy-server \
+# Use Cargo profile env vars (avoids -C embed-bitcode=no conflict on build scripts)
+ENV CARGO_PROFILE_RELEASE_LTO=thin
+ENV CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+
+RUN cargo build --release --bin epoxy-server \
     && strip target/release/epoxy-server
 
-# Stage 2: Minimal Debian runtime (~25 MB total image footprint)
+# Stage 2: Minimal Debian runtime
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -22,11 +24,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /src/target/release/epoxy-server /usr/local/bin/epoxy-server
+COPY --from=builder /src/server/ /opt/epoxy-server-src/
 
-# Generate the exact default config and bind to Render's port 10000
+# Generate default config (or fall back to example config) and bind to Render's port 10000
 RUN mkdir -p /etc/epoxy \
-    && epoxy-server --default-config > /etc/epoxy/config.toml \
-    && sed -i 's/bind = .*/bind = ["tcp", "0.0.0.0:10000"]/' /etc/epoxy/config.toml
+    && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /opt/epoxy-server-src/*.toml /etc/epoxy/config.toml) \
+    && sed -i 's/bind = .*/bind = ["tcp", "0.0.0.0:10000"]/' /etc/epoxy/config.toml \
+    && rm -rf /opt/epoxy-server-src
 
 EXPOSE 10000
 CMD ["epoxy-server", "/etc/epoxy/config.toml"]
