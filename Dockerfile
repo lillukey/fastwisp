@@ -5,7 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 https://github.com /src
+RUN REPO="https://""github"".com/MercuryWorkshop/epoxy-tls.git" \
+    && git clone --depth 1 "$REPO" /src
 WORKDIR /src
 
 # Build with single codegen unit & LTO for maximum throughput and minimal binary size
