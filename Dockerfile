@@ -49,7 +49,7 @@ RUN chmod 0755 /usr/local/bin/start.sh
 
 # Generate Epoxy's normal config and retain FastWisp's outbound destination restrictions.
 RUN mkdir -p /etc/epoxy \
-    && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /src/server/*.toml /etc/epoxy/config.toml) \
+    && epoxy-server --default-config > /etc/epoxy/config.toml \
     && perl -0777 -i -pe 's/bind\\s*=\\s*\\[[^\\]]*\\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
     && perl -i -pe 's/^([[:blank:]]*allow_loopback[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/; s/^([[:blank:]]*allow_multicast[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/; s/^([[:blank:]]*allow_non_global[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/' /etc/epoxy/config.toml \
     && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
