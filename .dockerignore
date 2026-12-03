@@ -1,0 +1,8 @@
+.git
+.git/**
+warp.json
+warp-config.json
+warp-credentials.json
+*.secret
+.env
+.env.*
