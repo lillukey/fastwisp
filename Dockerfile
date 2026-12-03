@@ -1,16 +1,19 @@
-# Stage 1: Compile epoxy-server with Rust Nightly & release optimizations
-FROM rustlang/rust:nightly-slim AS builder
+# Isolated WARP + Graftcp experiment.
+# Deploy this branch as a NEW Render service. Do not deploy this branch over FastWisp main.
+
+FROM rustlang/rust:nightly-slim AS epoxy-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates build-essential pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-RUN REPO="https://""github"".com/MercuryWorkshop/epoxy-tls.git" \
-    && git clone --depth 1 "$REPO" /src
+# Pin Epoxy to the source revision currently used for this experiment.
+RUN git clone --depth 1 --branch multiplexed https://github.com/MercuryWorkshop/epoxy-tls.git /src \
+    && test "$(git -C /src rev-parse HEAD)" = "9cde724aea1a0f5e46b1c962b3d19ca1389af074"
+
 WORKDIR /src
 
-# Epoxy's IPv6 global-address check currently leaves link-local detection commented out.
-# Enable it so direct IPv6 URLs cannot target fe80::/10 destinations.
+# Preserve FastWisp's IPv6 link-local destination filtering.
 RUN sed -i 's@// || addr.is_unicast_link_local()@|| addr.is_unicast_link_local()@' /src/server/src/stream.rs \
     && grep -Fq '|| addr.is_unicast_link_local()' /src/server/src/stream.rs
 
@@ -20,26 +23,39 @@ ENV CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 RUN cargo build --release --bin epoxy-server \
     && strip target/release/epoxy-server
 
-# Stage 2: Minimal Debian runtime
-FROM debian:bookworm-slim
+FROM golang:1.25-bookworm AS graftcp-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
+    build-essential ca-certificates git make \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /src/target/release/epoxy-server /usr/local/bin/epoxy-server
-COPY --from=builder /src/server/ /opt/epoxy-server-src/
+RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp \
+    && make -C /graftcp
 
-# Generate the default config and bind the server to Render's interface.
-# Security defaults: deny loopback, multicast, and all non-global destinations.
+FROM ghcr.io/sagernet/sing-box:v1.14.2 AS singbox
+
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl perl python3 coreutils \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=epoxy-builder /src/target/release/epoxy-server /usr/local/bin/epoxy-server
+COPY --from=graftcp-builder /graftcp/local/graftcp /usr/local/bin/graftcp
+COPY --from=singbox /usr/local/bin/sing-box /usr/local/bin/sing-box
+
+COPY start.sh /usr/local/bin/start.sh
+RUN chmod 0755 /usr/local/bin/start.sh
+
+# Generate Epoxy's normal config and retain FastWisp's outbound destination restrictions.
 RUN mkdir -p /etc/epoxy \
-    && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /opt/epoxy-server-src/*.toml /etc/epoxy/config.toml) \
-    && perl -0777 -i -pe 's/bind\s*=\s*\[[^\]]*\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
+    && (epoxy-server --default-config > /etc/epoxy/config.toml 2>/dev/null || cp /src/server/*.toml /etc/epoxy/config.toml) \
+    && perl -0777 -i -pe 's/bind\\s*=\\s*\\[[^\\]]*\\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
     && perl -i -pe 's/^([[:blank:]]*allow_loopback[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/; s/^([[:blank:]]*allow_multicast[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/; s/^([[:blank:]]*allow_non_global[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/${1}false/' /etc/epoxy/config.toml \
     && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
-    && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
-    && rm -rf /opt/epoxy-server-src
+    && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml
 
 EXPOSE 10000
-CMD ["epoxy-server", "/etc/epoxy/config.toml"]
+ENV WARP_CONFIG_FILE=/etc/secrets/warp.json
+CMD ["/usr/local/bin/start.sh"]
