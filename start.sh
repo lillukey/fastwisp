@@ -7,6 +7,7 @@ SOCKS_ADDR="127.0.0.1:40000"
 REPORT_DIR="/tmp/warp-lab"
 PUBLIC_DIR="$REPORT_DIR/public"
 mkdir -p "$REPORT_DIR" "$PUBLIC_DIR"
+SING_BOX_PID=""
 
 WARP_STATUS="NOT RUN"
 DDG_STATUS="NOT RUN"
@@ -39,6 +40,11 @@ HTML
 }
 
 serve_report() {
+    if [ -n "${SING_BOX_PID:-}" ]; then
+        kill "$SING_BOX_PID" 2>/dev/null || true
+        wait "$SING_BOX_PID" 2>/dev/null || true
+        SING_BOX_PID=""
+    fi
     write_report
     echo "[WARP-LAB] Diagnostic report is being served on 0.0.0.0:$PORT"
     exec python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$PUBLIC_DIR"
