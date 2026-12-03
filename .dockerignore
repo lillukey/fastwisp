@@ -6,3 +6,7 @@ warp-credentials.json
 *.secret
 .env
 .env.*
+warp-sing-box.json
+wgcf-account.toml
+wgcf-profile.conf
+warp-profile.conf
