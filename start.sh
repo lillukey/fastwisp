@@ -5,7 +5,8 @@ CONFIG_FILE="${WARP_CONFIG_FILE:-/etc/secrets/warp.json}"
 PORT="${PORT:-10000}"
 SOCKS_ADDR="127.0.0.1:40000"
 REPORT_DIR="/tmp/warp-lab"
-mkdir -p "$REPORT_DIR"
+PUBLIC_DIR="$REPORT_DIR/public"
+mkdir -p "$REPORT_DIR" "$PUBLIC_DIR"
 
 WARP_STATUS="NOT RUN"
 DDG_STATUS="NOT RUN"
@@ -13,7 +14,7 @@ GRAFTCP_STATUS="NOT RUN"
 DETAIL=""
 
 write_report() {
-    cat > "$REPORT_DIR/index.html" <<HTML
+    cat > "$PUBLIC_DIR/index.html" <<HTML
 <!doctype html>
 <html lang="en">
 <head>
@@ -40,7 +41,7 @@ HTML
 serve_report() {
     write_report
     echo "[WARP-LAB] Diagnostic report is being served on 0.0.0.0:$PORT"
-    exec python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$REPORT_DIR"
+    exec python3 -m http.server "$PORT" --bind 0.0.0.0 --directory "$PUBLIC_DIR"
 }
 
 if [ ! -r "$CONFIG_FILE" ]; then
