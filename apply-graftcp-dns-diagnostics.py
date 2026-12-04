@@ -19,7 +19,7 @@ replace_once(
 \t\tbool ok;""",
     """\tif (DNS_PROXY_PORT != 0 && dest.port == 53) {
 \t\tfprintf(stderr,
-\t\t\t"[GRAFTCP-DNS] rewriting UDP %s:%u to 127.0.0.1:%u\\\\n",
+\t\t\t"[GRAFTCP-DNS] rewriting UDP %s:%u to 127.0.0.1:%u\\n",
 \t\t\tdest.ipstr, dest.port, DNS_PROXY_PORT);
 \t\tbool ok;""",
 )
