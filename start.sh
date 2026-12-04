@@ -129,7 +129,6 @@ echo "[WARP-LAB] DuckDuckGo test: $DDG_STATUS"
 echo "[WARP-LAB] Testing Graftcp ptrace, TCP proxying, and DNS-over-TCP..."
 set +e
 timeout 40s graftcp \
-    --enable-debug-log \
     --socks5 "$SOCKS_ADDR" \
     --enable-dns \
     --dns-server 1.1.1.1:53 \
@@ -140,21 +139,40 @@ timeout 40s graftcp \
 GRAFTCP_EXIT=$?
 set -e
 
-if [ "$GRAFTCP_EXIT" -eq 0 ] && grep -q '^warp=on$' "$REPORT_DIR/graftcp-trace.txt"; then
-    GRAFTCP_STATUS="PASS — ptrace, TCP, and proxied DNS"
-    echo "[WARP-LAB] Graftcp test passed. DNS smoke-test diagnostics:"
-    cat "$REPORT_DIR/graftcp-test.log"
-    echo "[WARP-LAB] Launching Epoxy through Graftcp."
-    DETAIL="Both tests passed. The Wisp server is now running with Epoxy outbound TCP and DNS routed through the local WARP SOCKS5 listener."
-    write_report
-    sed -i "s/0.0.0.0:10000/0.0.0.0:$PORT/g" /etc/epoxy/config.toml
-    exec graftcp \
-        --enable-debug-log \
+if [ "$GRAFTCP_EXIT" -eq 0 ] && grep -q '^warp=on
+
+GRAFTCP_STATUS="FAILED — ptrace or proxied connection test (exit $GRAFTCP_EXIT)"
+DETAIL="WARP works, but Graftcp did not complete a WARP-routed request. The service is not launching Epoxy without egress protection. Inspect the Render logs for the Graftcp error. If Render blocks ptrace, the next experiment is a small Epoxy TCP-connect patch using a SOCKS5 dialer."
+echo "[WARP-LAB] Graftcp test failed with exit code $GRAFTCP_EXIT; Epoxy will not start unwrapped."
+cat "$REPORT_DIR/graftcp-test.log" 2>/dev/null || true
+serve_report
+ "$REPORT_DIR/graftcp-trace.txt"; then
+    echo "[WARP-LAB] Graftcp TCP and UDP-DNS bootstrap tests passed."
+    echo "[WARP-LAB] Testing DNS-over-TCP through WARP..."
+    set +e
+    timeout 20s graftcp \
         --socks5 "$SOCKS_ADDR" \
-        --enable-dns \
-        --dns-server 1.1.1.1:53 \
         --select_proxy_mode=only_socks5 \
-        epoxy-server /etc/epoxy/config.toml
+        python3 /usr/local/bin/test-dns-tcp.py
+    DNS_TCP_EXIT=$?
+    set -e
+
+    if [ "$DNS_TCP_EXIT" -eq 0 ]; then
+        GRAFTCP_STATUS="PASS — TCP egress and DNS-over-TCP"
+        echo "[WARP-LAB] DNS-over-TCP test passed. Launching Epoxy."
+        DETAIL="WARP egress and DNS-over-TCP are verified. Epoxy uses TCP DNS through Graftcp and the local WARP SOCKS5 endpoint."
+        write_report
+        sed -i "s/0.0.0.0:10000/0.0.0.0:$PORT/g" /etc/epoxy/config.toml
+        exec graftcp \
+            --socks5 "$SOCKS_ADDR" \
+            --select_proxy_mode=only_socks5 \
+            epoxy-server /etc/epoxy/config.toml
+    fi
+
+    GRAFTCP_STATUS="FAILED — DNS-over-TCP preflight (exit $DNS_TCP_EXIT)"
+    DETAIL="WARP TCP egress worked, but the DNS-over-TCP preflight failed. Epoxy will not start until DNS-over-TCP through the local WARP SOCKS5 endpoint succeeds."
+    echo "[WARP-LAB] DNS-over-TCP preflight failed (exit $DNS_TCP_EXIT); Epoxy will not start."
+    serve_report
 fi
 
 GRAFTCP_STATUS="FAILED — ptrace or proxied connection test (exit $GRAFTCP_EXIT)"
