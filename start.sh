@@ -129,6 +129,7 @@ echo "[WARP-LAB] DuckDuckGo test: $DDG_STATUS"
 echo "[WARP-LAB] Testing Graftcp ptrace, TCP proxying, and DNS-over-TCP..."
 set +e
 timeout 40s graftcp \
+    --enable-debug-log \
     --socks5 "$SOCKS_ADDR" \
     --enable-dns \
     --dns-server 1.1.1.1:53 \
@@ -141,11 +142,14 @@ set -e
 
 if [ "$GRAFTCP_EXIT" -eq 0 ] && grep -q '^warp=on$' "$REPORT_DIR/graftcp-trace.txt"; then
     GRAFTCP_STATUS="PASS — ptrace, TCP, and proxied DNS"
-    echo "[WARP-LAB] Graftcp test passed. Launching Epoxy through Graftcp."
+    echo "[WARP-LAB] Graftcp test passed. DNS smoke-test diagnostics:"
+    cat "$REPORT_DIR/graftcp-test.log"
+    echo "[WARP-LAB] Launching Epoxy through Graftcp."
     DETAIL="Both tests passed. The Wisp server is now running with Epoxy outbound TCP and DNS routed through the local WARP SOCKS5 listener."
     write_report
     sed -i "s/0.0.0.0:10000/0.0.0.0:$PORT/g" /etc/epoxy/config.toml
     exec graftcp \
+        --enable-debug-log \
         --socks5 "$SOCKS_ADDR" \
         --enable-dns \
         --dns-server 1.1.1.1:53 \
