@@ -4,7 +4,7 @@
 FROM rustlang/rust:nightly-slim AS epoxy-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates build-essential pkg-config libssl-dev \
+    git ca-certificates build-essential pkg-config libssl-dev python3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin Epoxy to the source revision currently used for this experiment.
@@ -14,10 +14,8 @@ RUN git clone --depth 1 --branch multiplexed https://github.com/MercuryWorkshop/
 WORKDIR /src
 
 # Add temporary stream diagnostics so failed Wisp egress attempts are visible in Render logs.
-COPY epoxy-warp-diagnostics.patch /tmp/epoxy-warp-diagnostics.patch
-RUN git apply --recount --check /tmp/epoxy-warp-diagnostics.patch \
-    && git apply --recount /tmp/epoxy-warp-diagnostics.patch \
-    && grep -Fq 'Wisp outbound TCP connection failed' /src/server/src/handle/wisp/mod.rs
+COPY apply-warp-diagnostics.py /tmp/apply-warp-diagnostics.py
+RUN python3 /tmp/apply-warp-diagnostics.py
 
 # Preserve FastWisp's IPv6 link-local destination filtering.
 RUN sed -i 's@// || addr.is_unicast_link_local()@|| addr.is_unicast_link_local()@' /src/server/src/stream.rs \
