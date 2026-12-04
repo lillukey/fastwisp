@@ -57,7 +57,7 @@ RUN chmod 0755 /usr/local/bin/start.sh
 RUN mkdir -p /etc/epoxy \
     && epoxy-server --default-config > /etc/epoxy/config.toml \
     && perl -0777 -i -pe 's/bind\s*=\s*\[[^\]]*\]/bind = ["tcp", "0.0.0.0:10000"]/s' /etc/epoxy/config.toml \
-    && perl -i -pe 's/^([[:blank:]]*allow_loopback[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/1false/; s/^([[:blank:]]*allow_multicast[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/1false/; s/^([[:blank:]]*allow_non_global[[:blank:]]*=[[:blank:]]*)true[[:blank:]]*$/1false/' /etc/epoxy/config.toml \
+    && sed -i -E 's/^(allow_loopback|allow_multicast|allow_non_global)([[:space:]]*=[[:space:]]*)true$/\1\2false/' /etc/epoxy/config.toml \
     && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
