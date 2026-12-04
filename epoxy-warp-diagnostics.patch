@@ -1,22 +1,19 @@
 diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
 --- a/server/src/handle/wisp/mod.rs
 +++ b/server/src/handle/wisp/mod.rs
-@@ -9,7 +9,7 @@ use anyhow::Context;
+@@ -9,7 +9,7 @@
  use cfg_if::cfg_if;
  use event_listener::Event;
  use futures_util::{future::Either, FutureExt, SinkExt, StreamExt};
--use log::{debug, trace};
 +use log::{debug, info, trace, warn};
+-use log::{debug, trace};
  use tokio::{
  	io::{AsyncWriteExt, BufReader},
  	net::TcpStream,
-@@ -68,18 +68,32 @@ async fn resolve_stream(
+@@ -69,16 +69,24 @@
  ) -> Option<(ConnectPacket, ConnectPacket, ClientStream)> {
  	let requested_stream = connect.clone();
  
--	let Ok(resolved) = ClientStream::resolve(connect).await else {
--		let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
--		return None;
 +	let resolved = match ClientStream::resolve(connect).await {
 +		Ok(resolved) => resolved,
 +		Err(error) => {
@@ -24,13 +21,13 @@ diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
 +			let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
 +			return None;
 +		}
+-	let Ok(resolved) = ClientStream::resolve(connect).await else {
+-		let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
+-		return None;
  	};
  	let (stream, resolved_stream) = match resolved {
  		ResolvedPacket::Valid(connect) => {
  			let resolved = connect.clone();
--			let Ok(stream) = ClientStream::connect(connect).await else {
--				let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
--				return None;
 +			let stream = match ClientStream::connect(connect).await {
 +				Ok(stream) => stream,
 +				Err(error) => {
@@ -38,10 +35,14 @@ diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
 +					let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
 +					return None;
 +				}
+-			let Ok(stream) = ClientStream::connect(connect).await else {
+-				let _ = muxstream.close(CloseReason::ServerStreamUnreachable).await;
+-				return None;
  			};
  			(stream, resolved)
  		}
-@@ -92,12 +106,14 @@ async fn resolve_stream(
+@@ -91,10 +99,12 @@
+ 			(stream, resolved)
  		}
  		ResolvedPacket::NoResolvedAddrs => {
 +			warn!("Wisp DNS returned no permitted addresses for {requested_stream:?}");
@@ -53,19 +54,31 @@ diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
  			let _ = muxstream
  				.close(CloseReason::ServerStreamBlockedAddress)
  				.await;
-@@ -144,7 +160,8 @@ async fn forward_stream(
+@@ -144,7 +154,8 @@
+ 				Ok(()) => {
  					let _ = closer.close(CloseReason::Voluntary).await;
  				}
--				Err(_) => {
 +				Err(error) => {
 +					warn!("Wisp TCP forwarding failed for {resolved_stream:?}: {error:#}");
+-				Err(_) => {
  					let _ = closer.close(CloseReason::Unexpected).await;
  				}
-@@ -244,7 +261,7 @@ async fn handle_stream(
+ 			}
+@@ -240,7 +251,7 @@
+ 	>,
  ) {
  	let uuid = Uuid::new_v4();
--	debug!("[{id}] [{uuid}] stream requested: {connect:?}");
 +	info!("[{id}] [{uuid}] Wisp stream requested: {connect:?}");
-@@ -254,7 +271,7 @@ async fn handle_stream(
--	debug!("[{id}] [{uuid}] stream resolved and connected: {resolved_stream:?}");
+-	debug!("[{id}] [{uuid}] stream requested: {connect:?}");
+ 
+ 	let Some((requested_stream, resolved_stream, stream)) = select! (
+ 		x = resolve_stream(connect, &muxstream) => x,
+@@ -251,7 +262,7 @@
+ 		return;
+ 	};
+ 
 +	info!("[{id}] [{uuid}] Wisp stream connected: {resolved_stream:?}");
+-	debug!("[{id}] [{uuid}] stream resolved and connected: {resolved_stream:?}");
+ 
+ 	if let Some(client) = CLIENTS.lock().await.get(&id) {
+ 		client
