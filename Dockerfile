@@ -15,8 +15,8 @@ WORKDIR /src
 
 # Add temporary stream diagnostics so failed Wisp egress attempts are visible in Render logs.
 COPY epoxy-warp-diagnostics.patch /tmp/epoxy-warp-diagnostics.patch
-RUN git apply --check /tmp/epoxy-warp-diagnostics.patch \
-    && git apply /tmp/epoxy-warp-diagnostics.patch \
+RUN git apply --recount --check /tmp/epoxy-warp-diagnostics.patch \
+    && git apply --recount /tmp/epoxy-warp-diagnostics.patch \
     && grep -Fq 'Wisp outbound TCP connection failed' /src/server/src/handle/wisp/mod.rs
 
 # Preserve FastWisp's IPv6 link-local destination filtering.
