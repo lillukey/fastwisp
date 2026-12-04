@@ -1,3 +1,59 @@
+diff --git a/server/src/stream.rs b/server/src/stream.rs
+--- a/server/src/stream.rs
++++ b/server/src/stream.rs
+@@ -1,13 +1,14 @@
+ use std::{
+ 	net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+ 	str::FromStr,
++	time::Duration,
+ };
+ 
+ use anyhow::Context;
+ use base64::{prelude::BASE64_STANDARD, Engine};
+ use bytes::BytesMut;
+ use cfg_if::cfg_if;
+ use futures_util::{SinkExt, StreamExt};
+ use hyper::upgrade::Upgraded;
+ use hyper_util::rt::TokioIo;
+-use log::debug;
++use log::{debug, info};
+@@ -171,11 +172,20 @@
+-		let packet = RESOLVER
+-			.resolve(packet.host)
+-			.await
+-			.context("failed to resolve hostname")?
++		info!("Wisp DNS lookup started for {}", packet.host);
++		let addresses = tokio::time::timeout(
++			Duration::from_secs(12),
++			RESOLVER.resolve(packet.host.clone()),
++		)
++		.await
++		.with_context(|| format!("DNS lookup timed out for {}", packet.host))?
++		.context("failed to resolve hostname")?;
++		info!("Wisp DNS lookup completed for {}", packet.host);
++
++		let packet = addresses
+ 			.filter(|x| CONFIG.server.resolve_ipv6 || x.is_ipv4())
+ 			.map(|addr| {
+ 				if addr.is_loopback() && !CONFIG.stream.allow_loopback {
+ 					return ResolvedPacket::Blocked;
+@@ -217,9 +227,18 @@
+-				let stream = TcpStream::connect(SocketAddr::new(ipaddr, packet.port))
+-					.await
+-					.with_context(|| format!("failed to connect to host {}", packet.host))?;
++				let socket_addr = SocketAddr::new(ipaddr, packet.port);
++				info!("Wisp TCP connect started for {socket_addr}");
++				let stream = tokio::time::timeout(
++					Duration::from_secs(15),
++					TcpStream::connect(socket_addr),
++				)
++				.await
++				.with_context(|| format!("TCP connect timed out for {socket_addr}"))?
++				.with_context(|| format!("failed to connect to host {}", packet.host))?;
++				info!("Wisp TCP connect completed for {socket_addr}");
+ 
+ 				if CONFIG.stream.tcp_nodelay {
+ 					stream
 diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
 --- a/server/src/handle/wisp/mod.rs
 +++ b/server/src/handle/wisp/mod.rs
@@ -79,6 +135,3 @@ diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
  
 +	info!("[{id}] [{uuid}] Wisp stream connected: {resolved_stream:?}");
 -	debug!("[{id}] [{uuid}] stream resolved and connected: {resolved_stream:?}");
- 
- 	if let Some(client) = CLIENTS.lock().await.get(&id) {
- 		client
