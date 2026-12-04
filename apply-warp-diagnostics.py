@@ -26,6 +26,23 @@ replace_once(
     "use log::debug;",
     "use log::{debug, info};",
 )
+
+replace_once(
+    "/src/server/src/main.rs",
+    "config::{NameServerConfigGroup, ResolverConfig},",
+    "config::{NameServerConfigGroup, ResolverConfig},\\n\\tproto::xfer::Protocol,",
+)
+replace_once(
+    "/src/server/src/main.rs",
+    "NameServerConfigGroup::from_ips_clear(&CONFIG.stream.dns_servers, 53, true),",
+    """{
+\\t\\t\\t\\t\\tlet mut name_servers =
+\\t\\t\\t\\t\\t\\tNameServerConfigGroup::from_ips_clear(&CONFIG.stream.dns_servers, 53, true);
+\\t\\t\\t\\t\\tname_servers.retain(|server| server.protocol == Protocol::Tcp);
+\\t\\t\\t\\t\\tinfo!("WARP-LAB resolver configured for TCP-only DNS");
+\\t\\t\\t\\t\\tname_servers
+\\t\\t\\t\\t} ,""",
+)
 replace_once(
     "/src/server/src/stream.rs",
     """\t\tlet packet = RESOLVER
@@ -157,6 +174,8 @@ replace_once(
 
 # Guard the build against silently shipping a partially instrumented binary.
 for path, needle in [
+    ("/src/server/src/main.rs", "name_servers.retain(|server| server.protocol == Protocol::Tcp);"),
+    ("/src/server/src/main.rs", "WARP-LAB resolver configured for TCP-only DNS"),
     ("/src/server/src/stream.rs", "Wisp DNS lookup started for"),
     ("/src/server/src/stream.rs", "Wisp TCP connect started for"),
     ("/src/server/src/handle/wisp/mod.rs", "Wisp DNS resolution failed for"),
