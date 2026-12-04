@@ -114,8 +114,30 @@ replace_once(
 \t\t\twarn!("Wisp blocked destination {requested_stream:?} by address policy");
 \t\t\tlet _ = muxstream""",
 )
-replace_once(
+def replace_in_section(
+    path: str, section_start: str, section_end: str, old: str, new: str
+) -> None:
+    file_path = Path(path)
+    source = file_path.read_text()
+    start = source.find(section_start)
+    end = source.find(section_end, start + len(section_start))
+    if start < 0 or end < 0:
+        raise SystemExit(f"{path}: could not locate section boundaries")
+    section = source[start:end]
+    count = section.count(old)
+    if count != 1:
+        raise SystemExit(
+            f"{path}: expected exactly one match in selected section, found {count}"
+        )
+    section = section.replace(old, new, 1)
+    file_path.write_text(source[:start] + section + source[end:])
+    print(f"[WARP-LAB] Applied diagnostic edit to {path}")
+
+
+replace_in_section(
     "/src/server/src/handle/wisp/mod.rs",
+    "ClientStream::Tcp(stream) => {",
+    "ClientStream::Udp(stream) => {",
     """\t\t\t\tErr(_) => {
 \t\t\t\t\tlet _ = closer.close(CloseReason::Unexpected).await;""",
     """\t\t\t\tErr(error) => {
