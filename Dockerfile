@@ -30,10 +30,13 @@ RUN cargo build --release --bin epoxy-server \
 FROM golang:1.25-bookworm AS graftcp-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential ca-certificates git make \
+    build-essential ca-certificates git make python3 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp \
+RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp
+
+COPY apply-graftcp-dns-diagnostics.py /tmp/apply-graftcp-dns-diagnostics.py
+RUN python3 /tmp/apply-graftcp-dns-diagnostics.py \
     && make -C /graftcp
 
 FROM ghcr.io/sagernet/sing-box:v1.14.2 AS singbox
