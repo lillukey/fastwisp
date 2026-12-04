@@ -36,7 +36,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp
 
 COPY apply-graftcp-dns-diagnostics.py /tmp/apply-graftcp-dns-diagnostics.py
+COPY apply-graftcp-packet-diagnostics.py /tmp/apply-graftcp-packet-diagnostics.py
 RUN python3 /tmp/apply-graftcp-dns-diagnostics.py \
+    && python3 /tmp/apply-graftcp-packet-diagnostics.py \
     && make -C /graftcp
 
 FROM ghcr.io/sagernet/sing-box:v1.14.2 AS singbox
