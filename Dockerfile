@@ -61,8 +61,9 @@ RUN mkdir -p /etc/epoxy \
     && grep -Eq '^allow_loopback[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_multicast[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
     && grep -Eq '^allow_non_global[[:space:]]*=[[:space:]]*false$' /etc/epoxy/config.toml \
-    && sed -i '/^\[stream\]$/a dns_servers = ["1.1.1.1"]' /etc/epoxy/config.toml \
-    && grep -Fq 'dns_servers = ["1.1.1.1"]' /etc/epoxy/config.toml
+    && sed -i -E 's/^dns_servers[[:space:]]*=[[:space:]]*\[\][[:space:]]*$/dns_servers = ["1.1.1.1"]/' /etc/epoxy/config.toml \
+    && grep -Fq 'dns_servers = ["1.1.1.1"]' /etc/epoxy/config.toml \
+    && test "$(grep -cE '^dns_servers[[:space:]]*=' /etc/epoxy/config.toml)" -eq 1
 
 EXPOSE 10000
 ENV WARP_CONFIG_FILE=/etc/secrets/warp.json
