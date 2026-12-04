@@ -28,9 +28,7 @@ replace_once(
     """{
 \t\t\t\t\tlet mut name_servers =
 \t\t\t\t\t\tNameServerConfigGroup::from_ips_clear(&CONFIG.stream.dns_servers, 53, true);
-\t\t\t\t\tfor server in &mut name_servers {
-\t\t\t\t\t\tserver.protocol = Protocol::Tcp;
-\t\t\t\t\t}
+\t\t\t\t\tname_servers.retain(|server| server.protocol == Protocol::Tcp);
 \t\t\t\t\tinfo!("WARP-LAB resolver configured for TCP-only DNS");
 \t\t\t\t\tname_servers
 \t\t\t\t},""",
@@ -39,7 +37,7 @@ replace_once(
 source = Path("/src/server/src/main.rs").read_text()
 if "proto::xfer::Protocol" not in source:
     raise SystemExit("TCP DNS Protocol import missing")
-if "server.protocol = Protocol::Tcp;" not in source:
+if "name_servers.retain(|server| server.protocol == Protocol::Tcp);" not in source:
     raise SystemExit("TCP-only resolver configuration missing")
 
 print("[WARP-LAB] Epoxy resolver now uses TCP-only DNS.")
