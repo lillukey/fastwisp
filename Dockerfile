@@ -15,7 +15,9 @@ WORKDIR /src
 
 # Add temporary stream diagnostics so failed Wisp egress attempts are visible in Render logs.
 COPY apply-warp-diagnostics.py /tmp/apply-warp-diagnostics.py
-RUN python3 /tmp/apply-warp-diagnostics.py
+COPY apply-warp-tcp-dns.py /tmp/apply-warp-tcp-dns.py
+RUN python3 /tmp/apply-warp-diagnostics.py \
+    && python3 /tmp/apply-warp-tcp-dns.py
 
 # Preserve FastWisp's IPv6 link-local destination filtering.
 RUN sed -i 's@// || addr.is_unicast_link_local()@|| addr.is_unicast_link_local()@' /src/server/src/stream.rs \
@@ -30,15 +32,10 @@ RUN cargo build --release --bin epoxy-server \
 FROM golang:1.25-bookworm AS graftcp-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential ca-certificates git make python3 \
+    build-essential ca-certificates git make \
     && rm -rf /var/lib/apt/lists/*
 
-RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp
-
-COPY apply-graftcp-dns-diagnostics.py /tmp/apply-graftcp-dns-diagnostics.py
-COPY apply-graftcp-packet-diagnostics.py /tmp/apply-graftcp-packet-diagnostics.py
-RUN python3 /tmp/apply-graftcp-dns-diagnostics.py \
-    && python3 /tmp/apply-graftcp-packet-diagnostics.py \
+RUN git clone --depth 1 --branch v0.8.3 https://github.com/hmgle/graftcp.git /graftcp \
     && make -C /graftcp
 
 FROM ghcr.io/sagernet/sing-box:v1.14.2 AS singbox
@@ -54,7 +51,8 @@ COPY --from=graftcp-builder /graftcp/local/graftcp /usr/local/bin/graftcp
 COPY --from=singbox /usr/local/bin/sing-box /usr/local/bin/sing-box
 
 COPY start.sh /usr/local/bin/start.sh
-RUN chmod 0755 /usr/local/bin/start.sh
+COPY test-dns-tcp.py /usr/local/bin/test-dns-tcp.py
+RUN chmod 0755 /usr/local/bin/start.sh /usr/local/bin/test-dns-tcp.py
 
 # Generate Epoxy's normal config and retain FastWisp's outbound destination restrictions.
 RUN mkdir -p /etc/epoxy \
