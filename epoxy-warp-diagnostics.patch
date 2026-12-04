@@ -129,7 +129,7 @@ diff --git a/server/src/handle/wisp/mod.rs b/server/src/handle/wisp/mod.rs
  
  	let Some((requested_stream, resolved_stream, stream)) = select! (
  		x = resolve_stream(connect, &muxstream) => x,
-@@ -251,7 +262,7 @@
+@@ -251,4 +262,4 @@
  		return;
  	};
  
