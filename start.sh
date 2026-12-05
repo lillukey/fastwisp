@@ -139,14 +139,7 @@ timeout 40s graftcp \
 GRAFTCP_EXIT=$?
 set -e
 
-if [ "$GRAFTCP_EXIT" -eq 0 ] && grep -q '^warp=on
-
-GRAFTCP_STATUS="FAILED — ptrace or proxied connection test (exit $GRAFTCP_EXIT)"
-DETAIL="WARP works, but Graftcp did not complete a WARP-routed request. The service is not launching Epoxy without egress protection. Inspect the Render logs for the Graftcp error. If Render blocks ptrace, the next experiment is a small Epoxy TCP-connect patch using a SOCKS5 dialer."
-echo "[WARP-LAB] Graftcp test failed with exit code $GRAFTCP_EXIT; Epoxy will not start unwrapped."
-cat "$REPORT_DIR/graftcp-test.log" 2>/dev/null || true
-serve_report
- "$REPORT_DIR/graftcp-trace.txt"; then
+if [ "$GRAFTCP_EXIT" -eq 0 ] && grep -q '^warp=on$' "$REPORT_DIR/graftcp-trace.txt"; then
     echo "[WARP-LAB] Graftcp TCP and UDP-DNS bootstrap tests passed."
     echo "[WARP-LAB] Testing DNS-over-TCP through WARP..."
     set +e
@@ -160,7 +153,7 @@ serve_report
     if [ "$DNS_TCP_EXIT" -eq 0 ]; then
         GRAFTCP_STATUS="PASS — TCP egress and DNS-over-TCP"
         echo "[WARP-LAB] DNS-over-TCP test passed. Launching Epoxy."
-        DETAIL="WARP egress and DNS-over-TCP are verified. Epoxy uses TCP DNS through Graftcp and the local WARP SOCKS5 endpoint."
+        DETAIL="WARP egress and DNS-over-TCP are verified. Epoxy uses TCP DNS through the local WARP SOCKS5 endpoint."
         write_report
         sed -i "s/0.0.0.0:10000/0.0.0.0:$PORT/g" /etc/epoxy/config.toml
         exec graftcp \
@@ -170,13 +163,13 @@ serve_report
     fi
 
     GRAFTCP_STATUS="FAILED — DNS-over-TCP preflight (exit $DNS_TCP_EXIT)"
-    DETAIL="WARP TCP egress worked, but the DNS-over-TCP preflight failed. Epoxy will not start until DNS-over-TCP through the local WARP SOCKS5 endpoint succeeds."
+    DETAIL="WARP TCP egress worked, but the DNS-over-TCP preflight failed. Epoxy will not start until the DNS-over-TCP test succeeds."
     echo "[WARP-LAB] DNS-over-TCP preflight failed (exit $DNS_TCP_EXIT); Epoxy will not start."
     serve_report
 fi
 
 GRAFTCP_STATUS="FAILED — ptrace or proxied connection test (exit $GRAFTCP_EXIT)"
-DETAIL="WARP works, but Graftcp did not complete a WARP-routed request. The service is not launching Epoxy without egress protection. Inspect the Render logs for the Graftcp error. If Render blocks ptrace, the next experiment is a small Epoxy TCP-connect patch using a SOCKS5 dialer."
-echo "[WARP-LAB] Graftcp test failed with exit code $GRAFTCP_EXIT; Epoxy will not start unwrapped."
+DETAIL="WARP works, but Graftcp did not complete its WARP-routed test. Epoxy will not start."
+echo "[WARP-LAB] Graftcp test failed with exit code $GRAFTCP_EXIT; Epoxy will not start."
 cat "$REPORT_DIR/graftcp-test.log" 2>/dev/null || true
 serve_report
