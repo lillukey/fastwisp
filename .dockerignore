@@ -1,0 +1,12 @@
+.git
+.git/**
+warp.json
+warp-config.json
+warp-credentials.json
+*.secret
+.env
+.env.*
+warp-sing-box.json
+wgcf-account.toml
+wgcf-profile.conf
+warp-profile.conf

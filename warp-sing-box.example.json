@@ -1,0 +1,63 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "tls",
+        "tag": "warp-dns",
+        "server": "1.1.1.1",
+        "server_port": 853,
+        "tls": {
+          "enabled": true,
+          "server_name": "cloudflare-dns.com"
+        },
+        "detour": "warp-wg"
+      }
+    ],
+    "final": "warp-dns",
+    "strategy": "prefer_ipv4"
+  },
+  "inbounds": [
+    {
+      "type": "socks",
+      "tag": "local-socks",
+      "listen": "127.0.0.1",
+      "listen_port": 40000
+    }
+  ],
+  "endpoints": [
+    {
+      "type": "wireguard",
+      "tag": "warp-wg",
+      "system": false,
+      "mtu": 1280,
+      "address": [
+        "REPLACE_WITH_WARP_ADDRESS_CIDR"
+      ],
+      "private_key": "REPLACE_WITH_WARP_PRIVATE_KEY",
+      "peers": [
+        {
+          "address": "REPLACE_WITH_NUMERIC_WARP_ENDPOINT_IP",
+          "port": 2408,
+          "public_key": "REPLACE_WITH_WARP_PEER_PUBLIC_KEY",
+          "allowed_ips": [
+            "0.0.0.0/0",
+            "::/0"
+          ],
+          "persistent_keepalive_interval": 25,
+          "reserved": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "route": {
+    "final": "warp-wg"
+  }
+}
