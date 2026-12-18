@@ -1,5 +1,5 @@
-# Isolated WARP + Graftcp experiment.
-# Deploy this branch as a NEW Render service. Do not deploy this branch over FastWisp main.
+# FastWisp Wisp relay with userspace Cloudflare WARP egress.
+# Epoxy is patched at build time; Graftcp routes its outbound TCP through sing-box.
 
 FROM rustlang/rust:nightly-slim AS epoxy-builder
 
@@ -14,10 +14,10 @@ RUN git clone --depth 1 --branch multiplexed https://github.com/MercuryWorkshop/
 WORKDIR /src
 
 # Add temporary stream diagnostics so failed Wisp egress attempts are visible in Render logs.
-COPY apply-warp-diagnostics.py /tmp/apply-warp-diagnostics.py
-COPY apply-warp-tcp-dns.py /tmp/apply-warp-tcp-dns.py
-RUN python3 /tmp/apply-warp-diagnostics.py \
-    && python3 /tmp/apply-warp-tcp-dns.py
+COPY scripts/patch-epoxy-diagnostics.py /tmp/patch-epoxy-diagnostics.py
+COPY scripts/patch-epoxy-tcp-dns.py /tmp/patch-epoxy-tcp-dns.py
+RUN python3 /tmp/patch-epoxy-diagnostics.py \
+    && python3 /tmp/patch-epoxy-tcp-dns.py
 
 # Preserve FastWisp's IPv6 link-local destination filtering.
 RUN sed -i 's@// || addr.is_unicast_link_local()@|| addr.is_unicast_link_local()@' /src/server/src/stream.rs \
@@ -51,8 +51,8 @@ COPY --from=graftcp-builder /graftcp/local/graftcp /usr/local/bin/graftcp
 COPY --from=singbox /usr/local/bin/sing-box /usr/local/bin/sing-box
 
 COPY start.sh /usr/local/bin/start.sh
-COPY test-dns-tcp.py /usr/local/bin/test-dns-tcp.py
-RUN chmod 0755 /usr/local/bin/start.sh /usr/local/bin/test-dns-tcp.py
+COPY scripts/verify-dns-tcp.py /usr/local/bin/verify-dns-tcp.py
+RUN chmod 0755 /usr/local/bin/start.sh /usr/local/bin/verify-dns-tcp.py
 
 # Generate Epoxy's normal config and retain FastWisp's outbound destination restrictions.
 RUN mkdir -p /etc/epoxy \
